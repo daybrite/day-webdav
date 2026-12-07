@@ -1,5 +1,6 @@
 [package]
 name = "day-piece-webdav-settings"
+links = "day_piece_webdav_settings"
 version = "0.3.3"
 edition = "2024"
 rust-version = "1.100"

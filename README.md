@@ -130,3 +130,13 @@ verification. Disposing the row clears the credential from the draft. A blank pa
 can reuse the saved credential for the same endpoint and username.
 The standalone `account_form` requires an explicit password and clears it on submission.
 Applications provide all localized labels, status and transfer progress.
+
+Apps can opt into an automatic sync interval with `activity::interval_row(title, minutes_label)`.
+It binds the per-device `activity::SYNC_INTERVAL` preference to 1, 5, 15, 30 or 60 minutes,
+with a 15-minute default. The host scheduler reads this preference and applies server retry delays.
+
+Add `activity::button_row(title, build_log)` to the sync interval section to open the Activity Log
+in a desktop window or mobile sheet. In the builder, pass `activity::log` a reactive source of newest-first
+entries, load and error signals, localized labels and the sheet binding. Each entry has a stable ID, a severity,
+a headline, context and optional detail text. The native list supports scrolling, filtering, copying and selection to inspect entry details.
+The host owns the journal and can include sync duration, transfer counts and other operations.

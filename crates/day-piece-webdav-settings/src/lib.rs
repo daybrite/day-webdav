@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Applications supply localized labels, enrollment policy, and secure persistence.
+pub mod activity;
+
 use day::prelude::*;
 use day_piece_settings::{Section, rows};
 
