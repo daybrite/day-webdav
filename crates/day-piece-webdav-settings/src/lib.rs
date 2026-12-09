@@ -407,6 +407,16 @@ pub fn account_form(
     .grow(Dimension::Width)
 }
 
+/// A collapsed group for host-specific account and transport options.
+pub fn advanced_section<P: Piece>(
+    title: day::LocalizedText,
+    content: impl Fn() -> P + 'static,
+) -> impl Piece {
+    disclosure_group(title, content)
+        .id(day::id!(dav_advanced))
+        .grow(Dimension::Width)
+}
+
 /// Show a disclosure only while the host has a failure to explain. The host formats its
 /// redacted diagnostic on the UI thread. A new failure after a retry starts collapsed.
 pub fn failure_details(
@@ -416,20 +426,10 @@ pub fn failure_details(
     when(
         move || detail().is_some(),
         move || {
-            let expanded = Signal::new(false);
-            column((
-                button(title.clone())
-                    .action(move || expanded.set(!expanded.get_untracked()))
-                    .id(day::id!(dav_more_info)),
-                when(
-                    move || expanded.get(),
-                    move || {
-                        label(move || detail().unwrap_or_default()).id(day::id!(dav_error_detail))
-                    },
-                ),
-            ))
-            .align(HAlign::Leading)
-            .spacing(Space::XS)
+            disclosure_group(title.clone(), move || {
+                label(move || detail().unwrap_or_default()).id(day::id!(dav_error_detail))
+            })
+            .id(day::id!(dav_more_info))
         },
     )
 }
