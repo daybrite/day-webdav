@@ -2,7 +2,7 @@
 //! Optional sync controls. Hosts own scheduling, persistence and localized entry formatting.
 mod viewer;
 use day_piece_settings::{Row, prelude::Pref, rows};
-pub use viewer::{Entry, Labels, Level, button_row, log};
+pub use viewer::{Entry, Labels, Level, button_row, log, log_with_actions};
 
 /// Suggested automatic sync intervals in minutes. Manual sync can run at any time.
 pub const INTERVALS: [u32; 5] = [1, 5, 15, 30, 60];

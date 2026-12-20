@@ -133,6 +133,19 @@ pub fn log(
     labels: Labels,
     sheet: Option<Signal<bool>>,
 ) -> impl Piece {
+    log_with_actions(entries, loaded, failed, labels, sheet, None::<AnyPiece>)
+}
+
+/// Place optional host actions on the list page, outside the scrolling rows.
+/// The actions stay out of the detail navigation stack on compact devices.
+pub fn log_with_actions(
+    entries: impl Fn() -> Vec<Entry> + 'static,
+    loaded: Signal<bool>,
+    failed: Signal<bool>,
+    labels: Labels,
+    sheet: Option<Signal<bool>>,
+    actions: impl Piece,
+) -> impl Piece {
     let all = Memo::new(entries);
     let errors = Signal::new(false);
     let visible = Memo::new(move || {
@@ -223,6 +236,7 @@ pub fn log(
     .grow(Dimension::Both);
     let list_page = column((
         controls,
+        actions,
         divider(),
         when(
             move || failed.get(),

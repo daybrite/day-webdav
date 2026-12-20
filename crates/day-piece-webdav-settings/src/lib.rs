@@ -5,13 +5,13 @@ pub mod activity;
 use day::prelude::*;
 use day_piece_settings::{Section, rows};
 
-/// Localized headings and field labels for the native settings sections.
+/// Localized headings and field labels for the native account section.
 pub struct SectionLabels {
-    /// Heading above the server URL and application folder.
+    /// Title for the server information dialog.
     pub server_section: day::LocalizedText,
-    /// Heading above authentication and verification controls.
+    /// Heading for the combined account and server settings.
     pub account_section: day::LocalizedText,
-    /// Instructions displayed below the server fields.
+    /// Instructions presented by the Info button.
     pub help: day::LocalizedText,
     /// Labels shared with the standalone account form.
     pub fields: Labels,
@@ -186,7 +186,7 @@ impl Draft {
         self.invalid.set_if_changed(false);
     }
 }
-/// Native settings sections with independent rows, rather than a form nested inside a row.
+/// One native settings section with independent rows. The vector preserves the host API.
 /// A blank password reuses the saved credential only for the same endpoint and username.
 /// Saved credentials remain visible as masked dots. The caller verifies edits before saving.
 pub fn account_sections(
@@ -243,9 +243,30 @@ pub fn account_sections(
     };
     let draft_owner = day::reactive::Scope::current();
     let endpoint_label = labels.endpoint.clone();
-    let server = Section::new()
-        .title(server_section)
-        .footer(help)
+    let section = Section::new()
+        .row(rows::custom(move || {
+            let title = server_section.clone();
+            let message = help.clone();
+            row((
+                label(account_section.clone()).font(Font::Headline),
+                spacer(),
+                button(title.clone())
+                    .icon(Symbol::Info)
+                    .icon_only()
+                    .plain()
+                    .id(day::id!(dav_info))
+                    .action(move || {
+                        let info = alert(title.clone())
+                            .message(message.clone())
+                            .button(day::res::str::day_ok(), ());
+                        day::task(async move {
+                            info.present().await;
+                        });
+                    }),
+            ))
+            .align(VAlign::Center)
+            .grow(Dimension::Width)
+        }))
         .row(rows::custom(move || {
             account_field(
                 endpoint_label.clone(),
@@ -261,9 +282,7 @@ pub fn account_sections(
                     .id(day::id!(dav_folder))
                     .grow(Dimension::Width),
             )
-        }));
-    let credentials = Section::new()
-        .title(account_section)
+        }))
         .row(rows::custom(move || {
             account_field(
                 labels.username.clone(),
@@ -320,7 +339,7 @@ pub fn account_sections(
                 String::new()
             }
         });
-    vec![server, credentials]
+    vec![section]
 }
 
 /// Password is transient and cleared on submit. The caller must validate the collection
@@ -509,7 +528,7 @@ mod tests {
             labels,
             |_, _, _, _| {},
         );
-        assert_eq!(sections.len(), 2);
+        assert_eq!(sections.len(), 1);
     }
     #[test]
     fn defaults_only_apply_to_new_accounts_and_existing_urls_round_trip() {
