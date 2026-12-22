@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Applications supply localized labels, enrollment policy, and secure persistence.
+mod piece_art {
+    pub mod vectors {
+        use day::VectorName;
+        include!(concat!(env!("OUT_DIR"), "/day_vectors.rs"));
+    }
+}
+
 pub mod activity;
 
 use day::prelude::*;
@@ -106,7 +113,7 @@ fn server_input(
                 .id(day::id!(dav_endpoint))
                 .grow(Dimension::Width),
             menu_button(label, choices)
-                .icon(Symbol::Down)
+                .icon(crate::piece_art::vectors::chevron_down.symbol())
                 .icon_only()
                 .enabled(move || !locked())
                 .id(day::id!(dav_servers)),
@@ -251,7 +258,7 @@ pub fn account_sections(
                 label(account_section.clone()).font(Font::Headline),
                 spacer(),
                 button(title.clone())
-                    .icon(Symbol::Info)
+                    .icon(crate::piece_art::vectors::info_circle.symbol())
                     .icon_only()
                     .plain()
                     .id(day::id!(dav_info))

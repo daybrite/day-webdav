@@ -11,6 +11,12 @@ description = "Shared WebDAV account form for Day applications"
 [package.metadata.day]
 compat = "0.*"
 
+[package.metadata.day.piece]
+vectors = true
+
+[build-dependencies]
+day-build = "0.*"
+
 [dependencies]
 day-piece-settings = "0.*"
 day-webdav = { path = "../..", version = "0.*" }
