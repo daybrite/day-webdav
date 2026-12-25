@@ -8,7 +8,7 @@ use futures_lite::future::block_on;
 use std::assert_matches;
 use std::{
     future::Future,
-    pin::Pin,
+    pin::{Pin, pin},
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -33,7 +33,7 @@ fn setup(policy: Policy) -> (Client, Simulation, ManualClock) {
     (client, simulation, clock)
 }
 fn drive<F: Future>(future: F, clock: &ManualClock) -> F::Output {
-    let mut future = Box::pin(future);
+    let mut future = pin!(future);
     for _ in 0..1000 {
         if let Poll::Ready(value) = poll(future.as_mut()) {
             return value;
