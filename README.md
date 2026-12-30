@@ -121,7 +121,7 @@ Browser use additionally requires server CORS permission and exposed protocol he
 
 ### Account settings sections
 
-`day-piece-webdav-settings::account_sections` supplies separate server and account sections
+`day-piece-webdav-settings::account_sections` supplies account and network sections
 for a `day-piece-settings::Group`. UIKit presents these as native inset-grouped table rows;
 desktop settings retain their native panel presentation. Building the settings group does
 not read the keychain. Mounting the password row loads the saved credential into its
@@ -134,6 +134,14 @@ Applications provide all localized labels, status and transfer progress.
 Apps can opt into an automatic sync interval with `activity::interval_row(title, minutes_label)`.
 It binds the per-device `activity::SYNC_INTERVAL` preference to 1, 5, 15, 30 or 60 minutes,
 with a 15-minute default. The host scheduler reads this preference and applies server retry delays.
+
+Supply the localized `manual_networks` title and `manual_networks_note` explanation in
+`SectionLabels`. The built-in switch controls the device-local
+`activity::MANUAL_LIMITED_NETWORKS` preference, which defaults to on.
+Use `activity::sync_policy(true)` for a user-requested sync over cellular, hotspots
+or Low Data Mode. Use `activity::sync_policy(false)` for scheduled and background
+clients, which always keep the default network restrictions. Custom forms that omit
+`account_sections` can use `activity::manual_networks_toggle(title)`.
 
 Add `activity::button_row(title, build_log)` to the sync interval section to open the Activity Log
 in a desktop window or mobile sheet. In the builder, pass `activity::log` a reactive source of newest-first

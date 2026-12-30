@@ -20,6 +20,10 @@ pub struct SectionLabels {
     pub account_section: day::LocalizedText,
     /// Instructions presented by the Info button.
     pub help: day::LocalizedText,
+    /// Per-device permission for manual sync on metered or constrained networks.
+    pub manual_networks: day::LocalizedText,
+    /// Explain which operations the permission covers.
+    pub manual_networks_note: day::LocalizedText,
     /// Labels shared with the standalone account form.
     pub fields: Labels,
 }
@@ -193,7 +197,7 @@ impl Draft {
         self.invalid.set_if_changed(false);
     }
 }
-/// One native settings section with independent rows. The vector preserves the host API.
+/// Native account and network sections. Use [`activity::sync_policy`] to configure sync.
 /// A blank password reuses the saved credential only for the same endpoint and username.
 /// Saved credentials remain visible as masked dots. The caller verifies edits before saving.
 pub fn account_sections(
@@ -208,6 +212,8 @@ pub fn account_sections(
         server_section,
         account_section,
         help,
+        manual_networks,
+        manual_networks_note,
         fields: labels,
     } = labels;
     let draft = Draft::new(account());
@@ -346,7 +352,13 @@ pub fn account_sections(
                 String::new()
             }
         });
-    vec![section]
+    let network = Section::new()
+        .row(
+            rows::toggle(&activity::MANUAL_LIMITED_NETWORKS, manual_networks)
+                .id(day::id!(dav_manual_limited_networks)),
+        )
+        .footer(manual_networks_note);
+    vec![section, network]
 }
 
 /// Password is transient and cleared on submit. The caller must validate the collection
@@ -517,6 +529,8 @@ mod tests {
             server_section: label(),
             account_section: label(),
             help: label(),
+            manual_networks: label(),
+            manual_networks_note: label(),
             fields: Labels {
                 endpoint: label(),
                 folder: label(),
@@ -535,7 +549,7 @@ mod tests {
             labels,
             |_, _, _, _| {},
         );
-        assert_eq!(sections.len(), 1);
+        assert_eq!(sections.len(), 2);
     }
     #[test]
     fn defaults_only_apply_to_new_accounts_and_existing_urls_round_trip() {

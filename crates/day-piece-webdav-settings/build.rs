@@ -5,4 +5,6 @@ fn main() {
     println!("cargo::metadata=account_section=1");
     println!("cargo::metadata=activity_api=2");
     println!("cargo::metadata=activity_actions=1");
+    println!("cargo::metadata=manual_networks=1");
+    println!("cargo::metadata=network_section=1");
 }
