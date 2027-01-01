@@ -8,7 +8,7 @@ use std::{
     net::{TcpListener, TcpStream},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -24,6 +24,7 @@ struct State {
 }
 struct Shared {
     stop: AtomicBool,
+    requests: AtomicUsize,
     state: Mutex<State>,
 }
 pub struct Server {
@@ -64,6 +65,7 @@ impl Server {
         );
         let shared = Arc::new(Shared {
             stop: AtomicBool::new(false),
+            requests: AtomicUsize::new(0),
             state: Mutex::new(State {
                 entries,
                 sequence: 0,
@@ -84,6 +86,10 @@ impl Server {
             }
         });
         Ok(Self { port, shared })
+    }
+    /// HTTP requests received since startup, including failed preconditions.
+    pub fn requests(&self) -> usize {
+        self.shared.requests.load(Ordering::Relaxed)
     }
     pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}/dav/", self.port)
@@ -113,6 +119,7 @@ fn serve(mut stream: TcpStream, shared: &Shared) -> io::Result<()> {
     if first.len() > 8192 {
         return Ok(());
     }
+    shared.requests.fetch_add(1, Ordering::Relaxed);
     let mut headers = BTreeMap::new();
     let mut size = first.len();
     loop {
@@ -276,8 +283,10 @@ fn serve(mut stream: TcpStream, shared: &Shared) -> io::Result<()> {
                 status = 405;
             } else if !state.entries.get(&parent).is_some_and(|e| e.collection) {
                 status = 409;
-            } else if state.entries.len() >= 256
-                || state.entries.values().map(|e| e.bytes.len()).sum::<usize>() + body.len()
+            } else if (entry.is_none() && state.entries.len() >= 1024)
+                || state.entries.values().map(|e| e.bytes.len()).sum::<usize>()
+                    - entry.as_ref().map_or(0, |e| e.bytes.len())
+                    + body.len()
                     > 16 * 1024 * 1024
             {
                 status = 507;

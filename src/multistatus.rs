@@ -194,11 +194,21 @@ impl MultiStatus {
                 properties,
             });
         }
-        let sync_token = root
+        let mut tokens = root
             .children()
-            .find(|n| n.has_tag_name(("DAV:", "sync-token")))
-            .and_then(|n| n.text())
-            .map(str::to_owned);
+            .filter(|n| n.has_tag_name(("DAV:", "sync-token")));
+        let sync_token = tokens
+            .next()
+            .map(|n| {
+                if n.children().any(|c| c.is_element()) {
+                    return Err(Error::Xml);
+                }
+                n.text().map(str::to_owned).ok_or(Error::Xml)
+            })
+            .transpose()?;
+        if tokens.next().is_some() {
+            return Err(Error::Xml);
+        }
         Ok(Self {
             resources,
             sync_token,

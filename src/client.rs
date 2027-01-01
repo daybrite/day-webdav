@@ -227,7 +227,18 @@ impl Client {
     /// Returns a connection failure if authentication, readback, conditional updates
     /// or cleanup fail. An existing folder is required.
     pub async fn check_document_collection(&self) -> Result<(), ConnectionFailure> {
-        self.probe_folder(false, true).await
+        self.check_document_folder(false).await
+    }
+
+    /// Verify conditional document writes, optionally creating the final app folder.
+    ///
+    /// # Errors
+    /// Reports the failing setup step, including cleanup of the disposable probe.
+    pub async fn check_document_folder(
+        &self,
+        create_missing: bool,
+    ) -> Result<(), ConnectionFailure> {
+        self.probe_folder(create_missing, true).await
     }
 
     async fn probe_folder(
@@ -412,29 +423,109 @@ impl Client {
     /// accept. A response that is not a bounded multistatus document within the endpoint is an
     /// error too.
     pub async fn propfind(&self, path: &ResourcePath, depth: Depth) -> Result<MultiStatus, Error> {
+        self.properties(path, depth, PROPERTIES).await
+    }
+
+    /// List only resource types, strong validator candidates and the collection token.
+    ///
+    /// # Errors
+    /// As for [`Self::propfind`].
+    pub async fn collection_index(&self, path: &ResourcePath) -> Result<MultiStatus, Error> {
+        const INDEX: &str = concat!(
+            r#"<d:propfind xmlns:d="DAV:"><d:prop>"#,
+            "<d:resourcetype/><d:getetag/><d:sync-token/>",
+            "</d:prop></d:propfind>",
+        );
+        self.properties(path, Depth::One, INDEX).await
+    }
+
+    async fn properties(
+        &self,
+        path: &ResourcePath,
+        depth: Depth,
+        body: &str,
+    ) -> Result<MultiStatus, Error> {
+        let r = self.dav_xml(Method::Propfind, path, depth, body).await?;
+        self.parse_children(path, depth, &r)
+    }
+
+    /// RFC 6578 level-one change report. An absent token requests initial enumeration.
+    /// Fetch a complete index if an unsupported report or expired token returns `None`.
+    /// Never expose a partial (507) page as a complete delta.
+    ///
+    /// # Errors
+    /// Rejects malformed or unbounded responses and propagates transport failures.
+    pub async fn sync_collection(
+        &self,
+        path: &ResourcePath,
+        token: Option<&str>,
+    ) -> Result<Option<MultiStatus>, Error> {
+        let token = token.unwrap_or_default();
+        if token.len() > 4096 || token.chars().any(char::is_control) {
+            return Err(Error::Protocol);
+        }
+        let escaped = token
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        let body = format!(
+            r#"<d:sync-collection xmlns:d="DAV:"><d:sync-token>{escaped}</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/><d:resourcetype/></d:prop></d:sync-collection>"#
+        );
         let r = self
-            .exchange(
-                Method::Propfind,
-                path,
-                PROPERTIES.as_bytes().to_vec(),
-                vec![
-                    (
-                        "Depth".into(),
-                        match depth {
-                            Depth::Zero => "0",
-                            Depth::One => "1",
-                        }
-                        .into(),
-                    ),
-                    (
-                        "Content-Type".into(),
-                        "application/xml; charset=utf-8".into(),
-                    ),
-                ],
-                true,
-            )
+            .dav_xml(Method::Report, path, Depth::Zero, &body)
             .await?;
-        self.status(&r, &[207], false)?;
+        if matches!(r.status, 400 | 403 | 405 | 409 | 501 | 507) {
+            return Ok(None);
+        }
+        let changes = self.parse_children(path, Depth::One, &r)?;
+        if changes.resources.iter().any(|r| r.status == Some(507)) {
+            return Ok(None);
+        }
+        if changes.sync_token.as_deref().is_none_or(|t| {
+            t.trim().is_empty() || t.len() > 4096 || t.chars().any(char::is_control)
+        }) {
+            return Err(Error::Protocol);
+        }
+        Ok(Some(changes))
+    }
+
+    async fn dav_xml(
+        &self,
+        method: Method,
+        path: &ResourcePath,
+        depth: Depth,
+        body: &str,
+    ) -> Result<Response, Error> {
+        self.exchange(
+            method,
+            path,
+            body.as_bytes().to_vec(),
+            vec![
+                (
+                    "Depth".into(),
+                    match depth {
+                        Depth::Zero => "0",
+                        Depth::One => "1",
+                    }
+                    .into(),
+                ),
+                (
+                    "Content-Type".into(),
+                    "application/xml; charset=utf-8".into(),
+                ),
+            ],
+            true,
+        )
+        .await
+    }
+
+    fn parse_children(
+        &self,
+        path: &ResourcePath,
+        depth: Depth,
+        r: &Response,
+    ) -> Result<MultiStatus, Error> {
+        self.status(r, &[207], false)?;
         let requested = self.endpoint().url(path);
         let result = MultiStatus::parse(&r.body, self.endpoint(), &requested, &self.inner.limits)?;
         let parent = url::Url::parse(&requested)

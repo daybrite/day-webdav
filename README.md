@@ -8,7 +8,7 @@ change. It needs `day-part-http` 0.6.3 or later, the first release with the DAV 
 
 ## Scope
 
-- OPTIONS, Depth 0/1 PROPFIND, GET/HEAD, MKCOL, PUT, DELETE, COPY and MOVE.
+- OPTIONS, Depth 0/1 PROPFIND, sync-collection REPORT, GET/HEAD, MKCOL, PUT, DELETE, COPY and MOVE.
 - Namespace-aware Multi-Status parsing preserving individual property failures and extensions.
 - HTTPS endpoints, confined and encoded paths, opaque ETags, explicit conditional writes.
 - Bounded responses/uploads/XML; cancellable async requests; bounded read retries with jitter,
@@ -17,7 +17,7 @@ change. It needs `day-part-http` 0.6.3 or later, the first release with the DAV 
 - Native HTTP by default; optional `reqwest` uses the same Day HTTP session/provider abstraction.
 
 Mutations are **never automatically replayed by this crate**. A lost response means the write may
-have applied. The future persistence layer must durably record intent, read back and verify immutable
+have applied. The application or sync engine must durably record intent, read back and verify immutable
 objects, resolve conflicts, and advance cursors transactionally. HTTP conditional headers do not
 make arbitrary DAV servers transactional. See [research and limitations](docs/interop.html).
 
@@ -41,6 +41,20 @@ memory; credential acquisition/storage belongs to the application. Use a dedicat
 for provider switching or request interception. Enable `reqwest`, then call
 `session.set_provider(http::Provider::Reqwest)` before building a client. Web and HarmonyOS support
 only the native provider in the current HTTP layer.
+
+## Detecting collection changes
+
+`Client::collection_index` requests resource types, ETags and the collection sync token.
+For a server advertising change tracking, call `Client::sync_collection(&path, None)`
+to obtain a consistent starting enumeration and token. Pass the saved token to the
+next call. Save a returned token only after processing all changes. A deleted member
+can appear with status 404. A missing token in a successful report is a protocol error.
+An unsupported, expired or truncated report returns `Ok(None)` so the caller can fetch
+a complete index. See [RFC 6578](https://www.rfc-editor.org/rfc/rfc6578.html).
+
+Use `check_document_folder(true)` when enrolling a new writable folder for conditional
+updates. It can create the final path component, exercises create-only and stale ETag
+checks in a disposable child, and verifies the bytes. Use `false` for credential updates.
 
 ## Shared account settings
 
@@ -109,7 +123,7 @@ quota, retention, or behavior under every network failure.
 
 ## Deliberate boundaries
 
-No LOCK/UNLOCK, PROPPATCH or RFC 6578 REPORT client API yet (the HTTP layer recognizes these verbs).
+The client omits LOCK, UNLOCK, PROPPATCH and general-purpose REPORT requests.
 No automatic redirects, infinite-depth traversal, cookie login, Digest/NTLM integration, Nextcloud
 chunked upload, durable retry queue, background OS scheduling or conflict resolver.
 `create_file` sends an immutable local file with a conditional PUT. Its progress variant
